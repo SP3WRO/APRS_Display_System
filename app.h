@@ -4,7 +4,7 @@
 #include <WiFi.h>
 #include "aprs_parser.h"
 
-#define FW_VERSION "2.0"
+#define FW_VERSION "2.0.1"
 
 enum AppMode { MODE_KISS_UART, MODE_KISS_TCP, MODE_APRS_IS, MODE_KISS_BT };
 enum DisplayMode { DISPLAY_CLASSIC = 0, DISPLAY_LIST = 1, DISPLAY_STATS = 2 };

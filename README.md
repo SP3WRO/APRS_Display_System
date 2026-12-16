@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/SP3WRO/APRS_Display_System/actions/workflows/build.yml"><img src="https://github.com/SP3WRO/APRS_Display_System/actions/workflows/build.yml/badge.svg" alt="Build and tests"></a>
-  <img src="https://img.shields.io/badge/version-2.0-d8262c" alt="Version 2.0">
+  <img src="https://img.shields.io/badge/version-2.0.1-d8262c" alt="Version 2.0.1">
   <img src="https://img.shields.io/badge/platform-ESP32-1e3a8a" alt="ESP32">
   <img src="https://img.shields.io/badge/Arduino-IDE%202.x-00979D" alt="Arduino IDE">
   <img src="https://img.shields.io/badge/license-GPL--3.0-374151" alt="License GPL-3.0">
