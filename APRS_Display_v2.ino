@@ -5,6 +5,7 @@
 //   network.ino         - KISS/UART/BT/TCP/APRS-IS, beacon, filtry, WiFi
 //   messages.ino        - wiadomości APRS z ACK i ponawianiem
 //   stats.ino           - statystyki i "DX dnia"
+//   diag.ino            - czarna skrzynka restartów, ochrona przed pętlą restartów
 //   web.ino             - panel WWW, mapa, API JSON
 //   aprs_parser.*       - dekoder ramek (testowany na PC, patrz test/)
 #include <Arduino.h>
@@ -190,10 +191,34 @@ void loadConfig() {
 // chwilowo kilkaset mA i stabilizator płytki DevKit potrafi nie nadążyć (brownout przy
 // starcie, niezależnie od zasilacza). 13 dBm w zupełności wystarcza w zasięgu domowej sieci.
 // persistent(false): bez zapisu danych WiFi do flasha w chwili startu radia.
+wifi_power_t wifiTxPower = WIFI_TX_POWER;
+
 void wifiModeLowPeak(wifi_mode_t mode) {
   WiFi.persistent(false);
   WiFi.mode(mode);
-  WiFi.setTxPower(WIFI_TX_POWER);
+  WiFi.setTxPower(wifiTxPower);
+}
+
+// Start radia to największy szczyt prądu (kalibracja RF w WiFi.mode(), na którą moc
+// nadajnika nie ma wpływu). Dlatego: przetwornica e-papieru wyłączona i CPU 80 MHz na czas
+// startu radia, a po restarcie z powodu napięcia podczas startu dodatkowo przerwa na
+// naładowanie kondensatorów zasilacza i (od 3. próby) mniejsza moc nadajnika.
+// Przerywa pętlę restartów na słabszym zasilaczu.
+void prepareRadioStart() {
+  setCpuFrequencyMhz(80);
+  if (bootBrownoutStreak > 0) {
+    uint32_t waitS = min<uint32_t>(bootBrownoutStreak * 10, 60);
+    if (bootBrownoutStreak >= 3) wifiTxPower = WIFI_POWER_8_5dBm;
+    addToTerminal("Słabe zasilanie (próba " + String(bootBrownoutStreak + 1) + ") - przerwa " + String(waitS) + " s przed WiFi");
+    setBootProgress(12, "Słabe zasilanie - czekam " + String(waitS) + " s przed WiFi");
+    display.powerOff();
+    delay(waitS * 1000UL);
+  }
+  display.powerOff();
+}
+
+void radioStartDone() {
+  if (getCpuFrequencyMhz() != 160) setCpuFrequencyMhz(160);
 }
 
 void startAccessPoint() {
@@ -242,6 +267,7 @@ void setup() {
   // (dekodowanie ramek i e-papier); dodatkowy zapas przy szczytach prądu radia
   setCpuFrequencyMhz(160);
   Serial.begin(115200);
+  diagOnBoot();   // odczyt śladu z poprzedniej sesji, zanim cokolwiek go nadpisze
   display.init(0, true, 2, false);
 
   display.setRotation(0);
@@ -261,11 +287,11 @@ void setup() {
   } while (display.nextPage());
 
   // Przyczyna poprzedniego restartu - widoczna przy starcie i w terminalu panelu WWW
-  String reason = resetReasonText();
-  addToTerminal("Start po: " + reason);
+  addToTerminal("Start po: " + resetReasonText());
+  if (lastResetInfo.length() > 0) addToTerminal("Ostatni restart z błędem: " + lastResetInfo);
   if (resetWasError()) {
-    setBootProgress(2, "Poprzedni restart: " + reason);
-    delay(3000);
+    setBootProgress(2, "Restart: " + lastResetInfo);
+    delay(4000);
   }
 
   setBootProgress(5, "Wczytywanie konfiguracji...");
@@ -301,12 +327,17 @@ void setup() {
       // Fallback BT: od razu własna sieć AP, żeby dało się poprawić ustawienia.
       // Po BT_FALLBACK_RETRY_MS bez klientów urządzenie samo spróbuje BT ponownie.
       setBootProgress(30, "Brak połączenia BT. Uruchamiam AP...");
+      prepareRadioStart();
       startAccessPoint();
+      radioStartDone();
       setBootProgress(60, "Brak TNC BT! " + apShortText());
       delay(3000);
     } else {
       if (appConfig.wifiSSID.length() > 0) {
+        prepareRadioStart();
         setBootProgress(15, "Łączenie z WiFi: " + appConfig.wifiSSID);
+        display.powerOff();
+        markWifiConnecting();   // obejmuje też kalibrację radia w WiFi.mode() - największy szczyt prądu
         wifiModeLowPeak(WIFI_STA);
         WiFi.setAutoReconnect(true);
         WiFi.begin(appConfig.wifiSSID.c_str(), appConfig.wifiPass.c_str());
@@ -317,6 +348,7 @@ void setup() {
           delay(500);
           retries++;
         }
+        radioStartDone();
       }
 
       if (WiFi.status() != WL_CONNECTED) {
@@ -350,6 +382,7 @@ void setup() {
   setBootProgress(100, "Gotowe!");
   delay(1000);
   bootProgress = -1;   // dalsze komunikaty (np. łączenie BT) już bez paska
+  diagBootDone();
 
   // Bez WiFi na ekranie oczekiwania zostaje instrukcja, jak wejść do panelu
   String waiting = apActive ? "Brak WiFi.\n" + apInfoText() : String("Oczekuję na dane...");
@@ -364,7 +397,11 @@ void setup() {
 }
 
 void loop() {
-  if (!isBtMode()) server.handleClient();
+  if (!isBtMode()) {
+    server.handleClient();
+    if (rtcActivity == ACT_HTTP) setActivity(ACT_IDLE);
+  }
+  diagLoop();
 
   handleNetwork();
   handleMessages();
@@ -378,7 +415,10 @@ void loop() {
   if (newDataToDisplay && (currentMillis - lastDisplayUpdate >= 3000)) {
     lastDisplayUpdate = currentMillis;
     newDataToDisplay = false;
+    setActivity(forceFullRefresh ? ACT_DISPLAY_FULL : ACT_DISPLAY);
     updateDisplay();
+    display.powerOff();   // przetwornica e-papieru wyłączona między odświeżeniami (mniej prądu, zalecenie GxEPD2)
+    setActivity(ACT_IDLE);
   }
 
   if (appConfig.refreshInterval > 0 && (currentMillis - lastRefreshTime >= (appConfig.refreshInterval * 60000UL))) {

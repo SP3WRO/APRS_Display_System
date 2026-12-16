@@ -53,7 +53,7 @@
 | 🌐 **Web panel and map** | All settings, statistics, messages, a live terminal and a map of heard stations. |
 | 📍 **Beacon** | Your own position with the chosen symbol and comment, over RF or APRS-IS. |
 | 🚨 **EMCOM** | EMERGENCY frames bypass all filters and raise an on-screen alarm. |
-| 🛡️ **Resilience** | WiFi recovery after a router outage, fallback setup network, stalled connection detection, last reset reason on screen. |
+| 🛡️ **Resilience** | WiFi recovery after a router outage, fallback setup network, stalled connection detection, boot-loop protection on weak power supplies and a reset black box. |
 
 ---
 
@@ -117,7 +117,7 @@ flowchart LR
   <img src="docs/images/device-back.jpg" alt="Back of the enclosure with the USB socket" width="333">
 </p>
 
-> 💡 **Power supply:** when WiFi starts, the ESP32 briefly draws several hundred mA. The firmware limits these peaks (lower WiFi transmit power, CPU at 160 MHz), but if the device reports a brownout ("SPADEK NAPIĘCIA") at start-up, a 470–1000 µF capacitor between 3.3 V and GND next to the ESP32 and a short, thick USB cable will help.
+> 💡 **Power supply:** when WiFi starts, the ESP32 briefly draws several hundred mA. The firmware limits these peaks (the radio starts with the CPU at 80 MHz and the display converter off, lower transmit power) and waits before retrying after a brownout at start-up. The most reliable setup is still a 5 V **2 A** supply, a short, thick USB cable and a 470–1000 µF capacitor between 3.3 V and GND next to the ESP32.
 
 ---
 
@@ -186,7 +186,7 @@ flowchart LR
 ## Web panel
 
 - **Settings** for every feature. The screen mode and data format change **as soon as you pick them from the list**, and the save button restarts the device only when the connection changes (data source, WiFi, server, Bluetooth). Everything else applies immediately.
-- **Statistics** – DX of the day, station count, packet counter.
+- **Statistics** – DX of the day, station count, packet counter and a brownout restart counter with a description of the last one ("Zeruj licznik" resets it).
 - **Messages** – received and sent messages with acknowledgements, plus a send form.
 - **Station map** – heard stations on an OpenStreetMap map with distance, radio and comment (needs internet access in the browser).
 - **Live terminal** – raw frames and device logs.
@@ -244,7 +244,8 @@ flowchart LR
 <summary><b>🛡️ Fail-safe mechanisms</b></summary>
 
 - **WiFi recovery** – when the router starts slower than the ESP32 (e.g. after a power cut), the device starts the fallback network and keeps retrying the home network in the background. The fallback network switches off by itself once connected.
-- **Reset reason** – after a restart caused by an error (brownout, program crash, watchdog) the reason is shown on the boot screen and in the panel terminal.
+- **Reset black box** – after a restart caused by an error (brownout, program crash, watchdog) the device reports what it was doing (radio start, screen refresh, serving the panel…) and after how long. The description appears on the boot screen, in the terminal and in the panel statistics; a restart during normal operation is stored separately.
+- **Boot-loop protection** – starting the radio is the largest current peak, so it happens with a reduced CPU clock and the display converter off. If the voltage still drops at start-up, each further attempt waits longer before enabling WiFi (10 s, 20 s… up to 60 s), and from the third attempt the transmitter uses less power.
 - **Corrupted frame protection** – short or malformed frames do not hang the device (covered by tests).
 </details>
 
@@ -261,6 +262,7 @@ flowchart LR
 | `network.ino` | KISS / UART / Bluetooth / TCP / APRS-IS, beacon, filters, WiFi |
 | `messages.ino` | messaging with ACK and retries |
 | `stats.ino` | statistics and DX of the day |
+| `diag.ino` | reset black box and boot-loop protection |
 | `web.ino` | web panel, map, JSON API |
 | `aprs_parser.h/.cpp` | APRS frame decoder with no hardware dependencies |
 | `app.h` | shared types, constants and declarations |

@@ -129,6 +129,22 @@ void updateStats(const APRSPacket &pkt);
 void updateDx(const APRSPacket &pkt);
 int countHeardWithin(unsigned long windowMs);
 String formatAge(unsigned long ms);
+// diag.ino - czarna skrzynka restartów
+enum Activity : uint8_t { ACT_NONE = 0, ACT_IDLE, ACT_BOOT, ACT_DISPLAY, ACT_DISPLAY_FULL, ACT_WIFI, ACT_TCP, ACT_HTTP };
+extern String lastResetInfo;
+extern String lastRunResetInfo;
+extern uint32_t brownoutCount;
+extern uint32_t bootBrownoutStreak;
+extern wifi_power_t wifiTxPower;
+extern uint8_t rtcActivity;
+String resetReasonText();
+bool resetWasError();
+void setActivity(uint8_t a);
+void markWifiConnecting();
+void diagOnBoot();
+void diagBootDone();
+void diagLoop();
+void diagClear();
 // web.ino
 void setupWebEndpoints();
 void applyLiveSettings(const Config &old, const String &oldFilter);

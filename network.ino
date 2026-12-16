@@ -234,6 +234,7 @@ void handleWifi(unsigned long now) {
     if (now - lastWifiRetry > WIFI_RETRY_MS && (!apActive || WiFi.softAPgetStationNum() == 0)) {
       lastWifiRetry = now;
       addToTerminal("WiFi: ponawiam laczenie z " + appConfig.wifiSSID);
+      markWifiConnecting();
       if (!(WiFi.getMode() & WIFI_STA)) wifiModeLowPeak(apActive ? WIFI_AP_STA : WIFI_STA);
       WiFi.begin(appConfig.wifiSSID.c_str(), appConfig.wifiPass.c_str());
     }
@@ -336,7 +337,10 @@ void handleNetwork() {
       String host = (appConfig.currentMode == MODE_KISS_TCP) ? appConfig.kissIP : appConfig.isServer;
       int port = (appConfig.currentMode == MODE_KISS_TCP) ? appConfig.kissPort : appConfig.isPort;
 
-      if (tcpClient.connect(host.c_str(), port)) {
+      setActivity(ACT_TCP);
+      bool tcpOk = tcpClient.connect(host.c_str(), port);
+      setActivity(ACT_IDLE);
+      if (tcpOk) {
         lastTcpRx = millis();
         addToTerminal("Polaczono z " + host);
         if (appConfig.currentMode == MODE_APRS_IS) {

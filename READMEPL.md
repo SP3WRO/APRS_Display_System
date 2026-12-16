@@ -51,7 +51,7 @@
 | 🌐 **Panel WWW i mapa** | Wszystkie ustawienia, statystyki, wiadomości, terminal na żywo i mapa słyszanych stacji. |
 | 📍 **Beacon** | Własna pozycja z wybranym symbolem i komentarzem, przez radio albo APRS-IS. |
 | 🚨 **EMCOM** | Ramki EMERGENCY omijają wszystkie filtry i wyświetlają alarm na ekranie. |
-| 🛡️ **Odporność na awarie** | Powrót do WiFi po awarii routera, awaryjna sieć konfiguracyjna, wykrywanie zerwanego połączenia, przyczyna ostatniego restartu na ekranie. |
+| 🛡️ **Odporność na awarie** | Powrót do WiFi po awarii routera, awaryjna sieć konfiguracyjna, wykrywanie zerwanego połączenia, ochrona przed pętlą restartów przy słabym zasilaniu i czarna skrzynka restartów. |
 
 ---
 
@@ -115,7 +115,7 @@ flowchart LR
   <img src="docs/images/device-back.jpg" alt="Tył obudowy z gniazdem USB" width="333">
 </p>
 
-> 💡 **Zasilanie:** przy starcie WiFi ESP32 pobiera chwilowo kilkaset mA. Program ogranicza te szczyty (mniejsza moc nadajnika WiFi, CPU 160 MHz), ale jeśli urządzenie zgłasza przy starcie „SPADEK NAPIĘCIA”, pomoże kondensator 470–1000 µF między 3,3 V a GND przy ESP32 oraz krótki, gruby kabel USB.
+> 💡 **Zasilanie:** przy starcie WiFi ESP32 pobiera chwilowo kilkaset mA. Program ogranicza te szczyty (radio startuje przy CPU 80 MHz z wyłączoną przetwornicą ekranu, mniejsza moc nadajnika), a po spadku napięcia przy starcie sam odczekuje przed kolejną próbą. Najpewniejsze zasilanie to jednak zasilacz 5 V **2 A**, krótki, gruby kabel USB i kondensator 470–1000 µF między 3,3 V a GND przy ESP32.
 
 ---
 
@@ -184,7 +184,7 @@ flowchart LR
 ## Panel WWW
 
 - **Ustawienia** wszystkich funkcji. Tryb ekranu i format danych zmieniają się **od razu po wybraniu z listy**, a przycisk „Zapisz” restartuje urządzenie tylko przy zmianie połączenia (źródło danych, WiFi, serwer, Bluetooth). Pozostałe zmiany działają natychmiast.
-- **Statystyki** – DX dnia, liczba stacji, licznik ramek.
+- **Statystyki** – DX dnia, liczba stacji, licznik ramek oraz licznik restartów z powodu napięcia z opisem ostatniego (przycisk „Zeruj licznik”).
 - **Wiadomości** – lista odebranych i wysłanych z potwierdzeniami oraz formularz wysyłania.
 - **Mapa stacji** – słyszane stacje na mapie OpenStreetMap z dystansem, radiem i komentarzem (wymaga internetu w przeglądarce).
 - **Terminal na żywo** – surowe ramki i logi urządzenia.
@@ -242,7 +242,8 @@ flowchart LR
 <summary><b>🛡️ Mechanizmy awaryjne</b></summary>
 
 - **Powrót do WiFi** – gdy router startuje wolniej niż ESP32 (np. po zaniku prądu), urządzenie uruchamia sieć awaryjną i w tle ponawia łączenie z domową siecią. Po odzyskaniu połączenia sieć awaryjna wyłącza się sama.
-- **Przyczyna restartu** – po restarcie z powodu błędu (spadek napięcia, błąd programu, watchdog) przyczyna pojawia się na ekranie startowym i w terminalu panelu.
+- **Czarna skrzynka restartów** – po restarcie z powodu błędu (spadek napięcia, błąd programu, watchdog) urządzenie podaje, co wtedy robiło (start radia, odświeżanie ekranu, obsługa panelu…) i po jakim czasie pracy. Opis pojawia się na ekranie startowym, w terminalu i w statystykach panelu; restart w trakcie pracy jest zapisywany osobno.
+- **Ochrona przed pętlą restartów** – start radia to największy szczyt prądu, więc odbywa się przy obniżonym taktowaniu i wyłączonej przetwornicy ekranu. Jeśli mimo to napięcie siądzie przy starcie, każda kolejna próba czeka dłużej przed włączeniem WiFi (10 s, 20 s… do 60 s), a od trzeciej nadajnik ma mniejszą moc.
 - **Ochrona przed uszkodzonymi ramkami** – krótkie lub błędne ramki nie zawieszają urządzenia (pokrywają to testy).
 </details>
 
@@ -259,6 +260,7 @@ flowchart LR
 | `network.ino` | KISS / UART / Bluetooth / TCP / APRS-IS, beacon, filtry, WiFi |
 | `messages.ino` | wiadomości z ACK i ponawianiem |
 | `stats.ino` | statystyki i DX dnia |
+| `diag.ino` | czarna skrzynka restartów i ochrona przed pętlą restartów |
 | `web.ino` | panel WWW, mapa, API JSON |
 | `aprs_parser.h/.cpp` | dekoder ramek APRS bez zależności sprzętowych |
 | `app.h` | wspólne typy, stałe i deklaracje |

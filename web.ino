@@ -29,6 +29,7 @@ String jsonEscape(const String &in) {
 
 // Panel chroniony hasłem (użytkownik: admin), jeśli zostało ustawione
 bool checkAuth() {
+  setActivity(ACT_HTTP);   // czarna skrzynka: trwa obsługa zapytania z panelu
   if (appConfig.webPass.length() == 0) return true;
   if (server.authenticate("admin", appConfig.webPass.c_str())) return true;
   server.requestAuthentication(BASIC_AUTH, "APRS Display", "Wymagane haslo panelu");
@@ -108,6 +109,8 @@ const char PAGE_SCRIPT[] PROGMEM = R"rawliteral(<script>
       document.getElementById('st_1h').textContent = s.heard1h;
       document.getElementById('st_24h').textContent = s.heard24h;
       document.getElementById('st_pk').textContent = s.packets;
+      document.getElementById('st_bo').textContent = s.brownouts;
+      document.getElementById('st_rst').textContent = (s.lastReset ? 'Ostatni restart z błędem: ' + s.lastReset : 'Brak restartów z błędem.') + (s.lastRunReset && s.lastRunReset != s.lastReset ? ' | Ostatni w trakcie pracy: ' + s.lastRunReset : '');
       var h = '';
       s.messages.forEach(m => {
         h += '<div class="msg' + (m.out ? ' out' : '') + '"><b>' + (m.out ? '&rarr; ' + esc(m.to) : esc(m.from)) + '</b> <small>(' + esc(m.age) + ' temu' +
@@ -182,7 +185,10 @@ void handleRoot() {
   chunk += "<div class=\"stat\">DX dnia<b id=\"st_dx\">-</b></div>";
   chunk += "<div class=\"stat\">Stacje (1h)<b id=\"st_1h\">-</b></div>";
   chunk += "<div class=\"stat\">Stacje (24h)<b id=\"st_24h\">-</b></div>";
-  chunk += "<div class=\"stat\">Ramki<b id=\"st_pk\">-</b></div></div></div>";
+  chunk += "<div class=\"stat\">Ramki<b id=\"st_pk\">-</b></div>";
+  chunk += "<div class=\"stat\">Restarty (napięcie)<b id=\"st_bo\">-</b></div></div>";
+  chunk += "<div class=\"hint\" style=\"margin:10px 0 0\"><span id=\"st_rst\"></span> ";
+  chunk += "<a href=\"#\" onclick=\"fetch('/api/clear-resets',{method:'POST'}).then(refresh);return false;\">Zeruj licznik</a></div></div>";
 
   chunk += "<div class=\"box\"><h3>Wiadomości</h3><div id=\"msgs\"></div><br>";
   chunk += "<form id=\"sendform\" onsubmit=\"sendMsg(event)\">Do (znak): <input type=\"text\" name=\"to\" maxlength=\"9\">";
@@ -421,6 +427,7 @@ void handleStatus() {
   j += ",\"heard24h\":" + String(countHeardWithin(86400000UL));
   j += ",\"packets\":" + String(totalPackets);
   j += ",\"uptime\":" + String(now / 1000);
+  j += ",\"brownouts\":" + String(brownoutCount) + ",\"lastReset\":" + jsonEscape(lastResetInfo) + ",\"lastRunReset\":" + jsonEscape(lastRunResetInfo);
   j += ",\"messages\":[";
   bool first = true;
   for (int i = 0; i < MAX_MESSAGES; i++) {
@@ -468,6 +475,11 @@ void setupWebEndpoints() {
   server.on("/save", HTTP_POST, handleSave);
   server.on("/send", HTTP_POST, handleSend);
   server.on("/display", HTTP_POST, handleDisplayMode);
+  server.on("/api/clear-resets", HTTP_POST, []() {
+    if (!checkAuth()) return;
+    diagClear();
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.on("/api/status", HTTP_GET, handleStatus);
   server.on("/api/stations", HTTP_GET, handleStations);
   server.on("/map", HTTP_GET, []() {
