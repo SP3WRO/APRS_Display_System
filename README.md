@@ -220,6 +220,7 @@ flowchart LR
 - The farthest station of the day, reset at midnight (time from NTP, time zone set in the panel).
 - Only stations heard **directly** count: no digipeater (no path element marked `*`) and no frames relayed by an iGate. In APRS-IS mode – stations heard directly by the iGate.
 - Objects and items are ignored, as their position is not where the transmission came from.
+- **GPS error protection:** stations farther than the set limit (1000 km by default, "Maks. dystans DX dnia" in the panel) are ignored, and the 0°N 0°E position sent by trackers without a GPS fix is always rejected.
 - DX is also taken from frames rejected by the distance filter.
 </details>
 

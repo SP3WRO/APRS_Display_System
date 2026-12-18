@@ -626,6 +626,9 @@ bool heardDirect(const APRSPacket &pkt) {
 
 // --- GŁÓWNY DEKODER ---
 static void setPosition(APRSPacket &pkt, float lat, float lon, float myLat, float myLon) {
+  // 0°N 0°E ("Null Island") to typowa pozycja trackera bez fixa GPS - traktujemy
+  // ramkę jak bez pozycji, żeby nie fałszowała dystansu, DX dnia i mapy
+  if (fabs(lat) < 0.01 && fabs(lon) < 0.01) return;
   pkt.lat = lat;
   pkt.lon = lon;
   pkt.distance = calculateDistance(myLat, myLon, lat, lon);

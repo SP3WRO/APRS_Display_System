@@ -62,6 +62,11 @@ void updateDx(const APRSPacket &pkt) {
   resetDxIfNewDay();
   if (pkt.distance < 0 || pkt.sourceCall.length() == 0) return;
   if (pkt.isObject || !heardDirect(pkt)) return;
+  // Pozycja nierealnie daleko dla odbioru bezpośredniego = błąd GPS nadawcy
+  if (appConfig.dxMaxKm > 0 && pkt.distance > appConfig.dxMaxKm) {
+    addToTerminal("> DX pominiety (" + String(pkt.distance, 0) + " km > limit " + String(appConfig.dxMaxKm) + " km): " + pkt.sourceCall);
+    return;
+  }
   if (pkt.distance > dxDistance) {
     bool newStation = (pkt.sourceCall != dxCall);
     dxDistance = pkt.distance;

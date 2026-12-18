@@ -206,6 +206,23 @@ static void testHeardDirect() {
   CHECK(heardDirect(o));
 }
 
+static void testNullIsland() {
+  puts("pozycja 0,0 (tracker bez fixa GPS)");
+  APRSPacket s = parseIS("SP3GPS-9>APRS:!0000.00N/00000.00E>bez fixa");
+  CHECK(s.distance < 0);
+  APRSPacket b = parseIS("SP3GPS-9>APRS:!/NN!!NN!!>  G");
+  CHECK(b.distance < 0);
+  APRSPacket m;
+  m.sourceCall = "SP3GPS-9";
+  m.destCall = "PPPP0P";   // szerokość 0, bez przesunięcia +100°
+  m.payload = String("`\x1c\x1c\x1c\x1c\x1c\x1c>/");
+  parseAPRSPacket(m, MY_LAT, MY_LON);
+  CHECK(m.distance < 0);
+  // Prawdziwa pozycja blisko zera (np. 0,5°) nadal działa
+  APRSPacket ok = parseIS("TEST>APRS:!0030.00N/00030.00E>blisko");
+  CHECK(ok.distance > 0);
+}
+
 static void testEmergencyKeyword() {
   puts("slowo EMERGENCY");
   APRSPacket n = parseIS("SP3A>APRS:!5207.40N/01607.40E-Emergency net co wtorek");
@@ -270,6 +287,7 @@ int main() {
   testObjectAndThirdParty();
   testSymbols();
   testHeardDirect();
+  testNullIsland();
   testEmergencyKeyword();
   testAX25();
   testUtils();

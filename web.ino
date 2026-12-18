@@ -222,7 +222,9 @@ void handleRoot() {
   chunk = "<div class=\"box\"><h3>Stacja & Filtry</h3>" + textInput("Znak:", "call", appConfig.callsign);
   chunk += textInput("Szerokość (Lat):", "lat", String(appConfig.myLat, 4));
   chunk += textInput("Długość (Lon):", "lon", String(appConfig.myLon, 4));
-  chunk += "Maks. Odległość (km, 0=wył): <input type=\"number\" name=\"dist\" min=\"0\" value=\"" + String(appConfig.maxDistKm) + "\"><br><br>";
+  chunk += "Maks. Odległość (km, 0=wył): <input type=\"number\" name=\"dist\" min=\"0\" value=\"" + String(appConfig.maxDistKm) + "\">";
+  chunk += "Maks. dystans DX dnia (km, 0=bez limitu): <input type=\"number\" name=\"dxmax\" min=\"0\" value=\"" + String(appConfig.dxMaxKm) + "\">";
+  chunk += "<div class=\"hint\">Stacje dalej niż limit są pomijane w DX dnia - chroni przed fałszywym DX z błędnej pozycji GPS. Pozycja 0°N 0°E (tracker bez fixa) jest odrzucana zawsze.</div><br>";
   chunk += "<input type=\"checkbox\" name=\"hnp\" value=\"1\" " + String(appConfig.hideNonPositional ? "checked" : "") + "> <b>Ukryj ramki bez pozycji</b><br><br>";
   chunk += "<input type=\"checkbox\" name=\"adup\" value=\"1\" " + String(appConfig.antiDuplicate ? "checked" : "") + "> <b>Blokuj duplikaty (10s)</b><br><br>";
   chunk += "<input type=\"checkbox\" name=\"mack\" value=\"1\" " + String(appConfig.msgAck ? "checked" : "") + "> <b>Automatycznie potwierdzaj (ACK) wiadomości do mnie</b><br><br>";
@@ -324,6 +326,7 @@ void handleSave() {
   prefs.putBool("hnp", server.hasArg("hnp"));
   prefs.putBool("adup", server.hasArg("adup"));
   prefs.putBool("mack", server.hasArg("mack"));
+  prefs.putInt("dxmax", max(0, (int)server.arg("dxmax").toInt()));
   prefs.putInt("refint", max(0, (int)server.arg("refint").toInt()));
   if (server.arg("tz").length() > 0) prefs.putString("tz", server.arg("tz"));
 
@@ -373,6 +376,15 @@ void applyLiveSettings(const Config &old, const String &oldFilter) {
     forceFullRefresh = true;   // inny układ ekranu - pełne odświeżenie bez duchów poprzedniego
   }
   newDataToDisplay = true;
+
+  // Obniżony limit DX - obecny DX (np. fałszywy z błędu GPS) przestaje się liczyć
+  if (appConfig.dxMaxKm > 0 && dxDistance > appConfig.dxMaxKm) {
+    addToTerminal("> DX " + dxCall + " (" + String(dxDistance, 0) + " km) ponad nowy limit - wyzerowany");
+    dxCall = "";
+    dxDistance = -1;
+    dxBearing = -1;
+    dxTime = "";
+  }
 
   if (old.timezone != appConfig.timezone && timeConfigured) {
     configTzTime(appConfig.timezone.c_str(), "pool.ntp.org", "time.google.com");

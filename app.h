@@ -43,6 +43,7 @@ struct Config {
   int refreshInterval = 60;
 
   bool msgAck = true;       // automatyczne ACK na wiadomości do nas
+  int dxMaxKm = 1000;       // DX dalszy niż limit = błąd GPS (0 = bez limitu)
   String apPass = "aprsdisplay";
   String webPass = "";      // puste = panel bez hasła
   String timezone = "CET-1CEST,M3.5.0,M10.5.0/3";

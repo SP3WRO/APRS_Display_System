@@ -177,6 +177,7 @@ void loadConfig() {
   appConfig.antiDuplicate = prefs.getBool("adup", false);
   appConfig.refreshInterval = prefs.getInt("refint", 7);
   appConfig.msgAck = prefs.getBool("mack", true);
+  appConfig.dxMaxKm = prefs.getInt("dxmax", 1000);
   appConfig.apPass = prefs.getString("appass", "aprsdisplay");
   appConfig.webPass = prefs.getString("webpass", "");
   appConfig.timezone = prefs.getString("tz", "CET-1CEST,M3.5.0,M10.5.0/3");

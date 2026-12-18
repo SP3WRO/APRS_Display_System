@@ -218,6 +218,7 @@ flowchart LR
 - Najdalsza stacja danego dnia, zerowana o północy (czas z NTP, strefa czasowa w panelu).
 - Liczy się tylko stacja słyszana **bezpośrednio**: bez digipeatera (żaden adres w ścieżce nie jest oznaczony `*`) i bez ramek przekazanych przez iGate. W trybie APRS-IS – stacja słyszana bezpośrednio przez iGate.
 - Obiekty i itemy są pomijane, bo ich pozycja to nie miejsce nadawania.
+- **Ochrona przed błędami GPS:** stacje dalej niż ustawiony limit (domyślnie 1000 km, w panelu „Maks. dystans DX dnia”) nie są brane pod uwagę, a pozycja 0°N 0°E, wysyłana przez trackery bez fixa GPS, jest odrzucana zawsze.
 - DX jest liczony także z ramek odrzuconych przez filtr odległości.
 </details>
 
